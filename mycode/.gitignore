@@ -1,0 +1,6 @@
+/target/
+/.lake/
+mycode/.lake/
+mycode/lake-manifest.json
+*.swp
+.DS_Store

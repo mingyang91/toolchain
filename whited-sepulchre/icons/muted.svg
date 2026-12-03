@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <!-- 拱顶墓身：外表粉白，粗描边保证 16px 下轮廓清楚 -->
+  <path d="M14 120 V60 A50 50 0 0 1 114 60 V120 Z" fill="#bdbdbd" stroke="#6b6b6b" stroke-width="12" stroke-linejoin="round"/>
+  <!-- 墓门：内里的暗 -->
+  <path d="M40 120 V80 A24 24 0 0 1 88 80 V120 Z" fill="#3a3a3a"/>
+  <!-- 白幕：遮住门的上半截，下摆两道褶 -->
+  <path d="M34 82 A30 30 0 0 1 94 82 V96 L80 90 L64 98 L48 90 L34 96 Z" fill="#bdbdbd" stroke="#6b6b6b" stroke-width="6" stroke-linejoin="round"/>
+  <!-- 静音：右下角暂停徽章 -->
+  <circle cx="88" cy="88" r="40" fill="#111111" stroke="#ffffff" stroke-width="6"/>
+  <rect x="70" y="68" width="14" height="40" rx="2" fill="#ffffff"/>
+  <rect x="92" y="68" width="14" height="40" rx="2" fill="#ffffff"/>
+</svg>

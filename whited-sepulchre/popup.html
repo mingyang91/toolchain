@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="zh">
+<meta charset="utf-8">
+<title>whited sepulchre</title>
+<style>
+  body{margin:0;width:290px;padding:12px;font:12px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;background:#161616;color:#ddd}
+  h1{font-size:12px;font-weight:600;color:#9a9a9a;margin:0 0 6px}
+  textarea{width:100%;box-sizing:border-box;height:98px;background:#0e0e0e;color:#ddd;border:1px solid #333;border-radius:4px;padding:6px;font:inherit;resize:vertical}
+  label{display:flex;gap:6px;align-items:center;margin:4px 0}
+  button{margin-top:10px;width:100%;padding:6px;background:#2b8f5e;border:0;border-radius:4px;color:#fff;font:inherit;cursor:pointer}
+  #msg{margin-top:6px;height:16px;color:#7c7}
+  .hint{color:#666;margin-top:4px}
+  .row{display:flex;gap:6px;align-items:center}
+  .row button{margin-top:0;width:auto;flex:none;padding:4px 8px}
+  #pauseState{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #siteState{flex:1;min-width:0;overflow-wrap:anywhere}
+  #pauseState.on{color:#fb3}
+  button.ghost{background:#3a3a3a}
+  [hidden]{display:none!important}
+  #headRow{margin-top:6px}
+  #headState{flex:1;min-width:0}
+  .note{margin-top:6px;color:#aaa;overflow-wrap:anywhere}
+  .ok{color:#7c7}
+  .bad{color:#fb3}
+  .compactToggle{justify-content:space-between;margin:0}
+  .compactToggle input{margin-left:0}
+  .compactToggle small{color:#aaa;font-size:10px}
+  .fieldAxis{display:flex;justify-content:space-between;color:#888;margin-top:8px;font-size:10px}
+  #spatialTabs{display:grid;grid-template-columns:repeat(27,minmax(0,1fr));grid-auto-rows:38px;gap:5px 0;list-style:none;margin:4px 0 0;padding:0;max-height:167px;overflow-y:auto;scrollbar-gutter:stable;background:linear-gradient(90deg,transparent 49.7%,#333 49.7%,#333 50.3%,transparent 50.3%)}
+  #spatialTabs::-webkit-scrollbar{width:6px}
+  #spatialTabs::-webkit-scrollbar-thumb{background:#555;border-radius:3px}
+  #spatialTabs li{min-width:0;margin:0 2px}
+  .soundCard{box-sizing:border-box;width:100%;height:38px;margin:0;padding:3px 5px;background:#232323;border:1px solid #444;border-radius:5px;display:flex;align-items:center;gap:4px;text-align:left}
+  .soundCard.current{border-color:#8ab4f8;box-shadow:inset 0 -2px #8ab4f8}
+  .soundCard{cursor:grab;touch-action:none;user-select:none}
+  .soundCard.manual{border-style:dashed;border-color:#c9a24a}
+  .soundCard.current.manual{border-color:#8ab4f8}
+  .soundCard.dragging{cursor:grabbing;background:#2e2e2e;border-color:#fb3}
+  #spatialRefRow{margin-top:6px;color:#aaa}
+  #spatialRefRow select{flex:1;min-width:0;background:#0e0e0e;color:#ddd;border:1px solid #333;border-radius:4px;font:inherit}
+  #spatialRefRow button,#spatialDiag button{margin-top:0;width:auto;flex:none;padding:2px 6px}
+  #spatialDiag button{margin-top:3px}
+  .soundCard:focus-visible,summary:focus-visible{outline:2px solid #8ab4f8;outline-offset:1px}
+  .tabMark{flex:none;font-size:14px}
+  .tabTitle{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#ddd}
+  details{margin-top:7px;color:#aaa;overflow-wrap:anywhere}
+  summary{cursor:pointer;width:fit-content}
+  .diagnostics{padding:4px 0}
+  .diagnostics p{margin:4px 0}
+  #spatialDiag{list-style:none;margin:0;padding:0;max-height:180px;overflow-y:auto}
+  #spatialDiag li{padding:5px 0;border-bottom:1px solid #333}
+  .diagTitle{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#ddd}
+  #headRetry{width:auto;padding:4px 8px;margin-top:4px}
+  section{margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid #2a2a2a}
+</style>
+<section>
+  <h1>全局暂停（任意页面连按三次空格）</h1>
+  <div class="row"><span id="pauseState">…</span><button id="pauseToggle">…</button></div>
+</section>
+<section>
+  <label class="compactToggle"><span><input type="checkbox" id="spatial"> 空间音频</span><small>耳机 · HRTF</small></label>
+  <div id="spatialState" class="note" role="status">读取中…</div>
+  <div id="spatialField" hidden>
+    <div class="fieldAxis" aria-hidden="true"><span>左</span><span>前</span><span>右</span></div>
+    <ul id="spatialTabs" aria-label="发声标签的分配方位（左右拖动卡片手动放置）"></ul>
+  </div>
+  <div id="spatialRefRow" class="row" hidden>
+    <label for="spatialRef" style="margin:0">正前方</label>
+    <select id="spatialRef"></select>
+    <button id="spatialAuto" class="ghost" hidden>全部自动</button>
+  </div>
+  <details id="spatialDetails">
+    <summary id="spatialSummary">详情</summary>
+    <div class="diagnostics">
+      <p>声音放在标签所在窗口相对「正前方」那块显示器的方向上；同一方向的几路自动拉开；只有一个标签在发声时也按它的窗口定位。关闭后恢复普通立体声。</p>
+      <p>左右拖动卡片可手动放置这个标签的声音，之后窗口移动不再影响它；双击卡片或按 Delete 复位到自动。手动位置在标签关闭或浏览器重启后清除。</p>
+      <p>✓ 已确认 · ? 未确认 · ! 异常 · 蓝框为当前标签 · 虚线框为手动位置</p>
+      <p id="spatialReason" hidden></p>
+      <ul id="spatialDiag" aria-label="各标签诊断"></ul>
+    </div>
+  </details>
+</section>
+<section>
+  <label class="compactToggle"><span><input type="checkbox" id="headTracking"> 头部追踪</span><small>实验</small></label>
+  <div id="headRow" class="row" hidden><span id="headState" role="status"></span></div>
+  <details id="headDetails">
+    <summary id="headSummary">详情</summary>
+    <div class="diagnostics">
+      <p>姿态来自本机程序；转头数据广播给所有可接收的标签。关闭追踪后朝向复位。</p>
+      <p id="headReason" hidden></p>
+      <p id="headRate" hidden></p>
+      <p>当前页样本：仅诊断此页，不代表追踪的作用范围。</p>
+      <div id="headPage" class="note" hidden></div>
+      <div id="headDiag" hidden></div>
+      <button id="headRetry" class="ghost" hidden>重新检测</button>
+    </div>
+  </details>
+</section>
+<section id="site" hidden>
+  <h1>当前页面</h1>
+  <div class="row"><span id="siteState"></span><button id="siteRemove" class="ghost" hidden>移除</button></div>
+  <button id="siteAdd" hidden></button>
+</section>
+<h1>站点补丁域名（离焦守卫 + 网页全屏）</h1>
+<textarea id="hosts" spellcheck="false" placeholder="每行一个域名，例如 pornhub.com"></textarea>
+<div class="hint">子域名自动包含，www. 前缀可写可不写</div>
+<h1 style="margin-top:12px">三连 Esc 折叠范围</h1>
+<label><input type="radio" name="scope" value="current"> 当前页面域名</label>
+<label><input type="radio" name="scope" value="list"> 仅列表中的域名</label>
+<h1 style="margin-top:12px">三连 Esc 动作</h1>
+<label><input type="radio" name="mode" value="close"> 关闭整组（可恢复）</label>
+<label><input type="radio" name="mode" value="collapse"> 折叠整组</label>
+<button id="save">保存</button>
+<button id="restore" style="background:#2b5f8f;margin-top:6px">恢复上次收起</button>
+<div id="msg"></div>
+<script src="shared.js"></script>
+<script src="popup.js"></script>

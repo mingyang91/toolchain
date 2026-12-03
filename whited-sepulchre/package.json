@@ -1,0 +1,16 @@
+{
+  "name": "whited-sepulchre",
+  "version": "2.7.0",
+  "private": true,
+  "description": "Chrome 扩展：三连 Esc 收起域名标签组 + 三连空格全局暂停 + 站点补丁 + 响度均衡（TypeScript 源码，tsc 产出根目录 JS）",
+  "scripts": {
+    "check": "tsc -p tsconfig.json && node scripts/no-any.mjs",
+    "build": "node scripts/build.mjs",
+    "smoke": "node test/smoke.mjs",
+    "window-e2e": "node test/spatial-window.mjs"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.1.1",
+    "typescript": "5.9.3"
+  }
+}
