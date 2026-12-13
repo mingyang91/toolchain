@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:media-fingerprint:ordered-catalog-events:v1-v2",
+  "description": "Use schema_version 2 with apply-revisions or 1 for the ordered extension to apply.",
+  "type": "object",
+  "required": ["schema_version", "op", "media_id", "revision"],
+  "properties": {
+    "schema_version": {"enum": [1, 2]},
+    "op": {"enum": ["upsert", "delete"]},
+    "media_id": {"type": "string", "minLength": 1, "maxLength": 512, "pattern": "^[^\u0000]+$"},
+    "revision": {"type": "integer", "minimum": 1, "maximum": 9223372036854775807},
+    "path": {"type": "string", "minLength": 1, "pattern": "^(?!/|(?:.*/)?[.][.](?:/|$)).+"},
+    "sha256": {"$ref": "#/$defs/sha256"},
+    "source_aliases": {"type": "array", "items": {"$ref": "#/$defs/alias"}, "maxItems": 256}
+  },
+  "if": {"properties": {"op": {"const": "upsert"}}},
+  "then": {"required": ["path", "sha256"]},
+  "else": {"not": {"anyOf": [{"required": ["path"]}, {"required": ["sha256"]}, {"required": ["source_aliases"]}]}},
+  "additionalProperties": false,
+  "$defs": {
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "namespace": {"type": "string", "pattern": "^[A-Za-z0-9_.-]{1,64}$"},
+    "sourceKey": {"type": "object", "required": ["provider", "namespace", "scope", "id_sha256"], "properties": {
+      "provider": {"$ref": "#/$defs/namespace"}, "namespace": {"$ref": "#/$defs/namespace"},
+      "scope": {"$ref": "#/$defs/namespace"}, "id_sha256": {"$ref": "#/$defs/sha256"}
+    }, "additionalProperties": false},
+    "span": {"type": "array", "items": {"type": "integer", "minimum": 0}, "minItems": 2, "maxItems": 2},
+    "alias": {
+      "type": "object", "required": ["coverage"],
+      "anyOf": [{"required": ["sha256"]}, {"required": ["md5"]}, {"required": ["sha1"]},
+        {"required": ["source_keys"], "properties": {"source_keys": {"minItems": 1}}}],
+      "properties": {
+        "size_bytes": {"type": "integer", "minimum": 0, "maximum": 9223372036854775807},
+        "prefix_sha256": {"$ref": "#/$defs/sha256"}, "sha256": {"$ref": "#/$defs/sha256"},
+        "md5": {"type": "string", "pattern": "^[0-9a-f]{32}$"}, "sha1": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+        "coverage": {"enum": ["full", "partial", "unknown"]},
+        "source_keys": {"type": "array", "items": {"$ref": "#/$defs/sourceKey"}, "maxItems": 64},
+        "mappings": {"type": "array", "maxItems": 256, "items": {"type": "object", "required": ["source_ms", "archive_ms"],
+          "properties": {"source_ms": {"$ref": "#/$defs/span"}, "archive_ms": {"$ref": "#/$defs/span"}}, "additionalProperties": false}}
+      },
+      "if": {"properties": {"coverage": {"const": "partial"}}},
+      "then": {"required": ["mappings"], "properties": {"mappings": {"minItems": 1}}},
+      "additionalProperties": false
+    }
+  }
+}

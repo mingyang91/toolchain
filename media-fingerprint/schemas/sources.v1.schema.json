@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:media-fingerprint:sources:v1",
+  "type": "object",
+  "required": ["schema_version", "media_id", "revision", "root", "path", "size_bytes", "sha256", "state"],
+  "properties": {
+    "schema_version": {"const": 1}, "media_id": {"type": "string", "minLength": 1, "maxLength": 512},
+    "revision": {"oneOf": [{"type": "integer", "minimum": 1, "maximum": 9223372036854775807}, {"$ref": "#/$defs/sha256"}]},
+    "root": {"type": "string", "pattern": "^/"},
+    "path": {"type": "string", "minLength": 1, "pattern": "^(?!/|(?:.*/)?[.][.](?:/|$)).+"},
+    "size_bytes": {"type": "integer", "minimum": 0}, "sha256": {"$ref": "#/$defs/sha256"},
+    "state": {"enum": ["materialized", "placeholder", "unavailable"]}
+  },
+  "additionalProperties": false,
+  "$defs": {"sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}}
+}
