@@ -76,8 +76,9 @@ def main():
             ("project_cap", "media_reserved", "media_phase2_reserved", "supplemental_tools_reserved",
              "local_diagnostic_tokens", "comparison_reserved", "native_reserved", "query_diagnostic_tokens",
              "query_baseline_tokens", "query_growth_plan"))
+        native_plan = policy["native3a_growth_plan"]
         external = (first, second, tools, diagnostic, comparison, native, query_diagnostic)
-        if any(type(value) is not int or value < 0 for value in (cap, baseline, plan, *external)):
+        if any(type(value) is not int or value < 0 for value in (cap, baseline, plan, native_plan, *external)):
             raise ValueError("invalid project cap or external reserve")
         reserved = sum(external)
         if reserved >= cap:
@@ -85,6 +86,8 @@ def main():
         module = cap - reserved
         files = measure(root, inventory(root), policy["bca_version"])
         actual = sum(files.values())
+        native_python = sum(count for path, count in files.items() if path.startswith("native3a/"))
+        query_growth = actual - native_python - baseline + query_diagnostic
         print(json.dumps({
             "bca_version": policy["bca_version"],
             "files": dict(sorted(files.items())),
@@ -97,14 +100,16 @@ def main():
             "local_diagnostic_tokens": diagnostic,
             "reserved_comparison_tokens": comparison,
             "reserved_native_tokens": native,
+            "native_python_tokens": native_python,
+            "native3a_growth_plan": native_plan,
             "query_diagnostic_tokens": query_diagnostic,
-            "query_net_growth": actual - baseline + query_diagnostic,
+            "query_net_growth": query_growth,
             "query_growth_plan": plan,
             "project_tokens": actual + reserved,
             "project_cap": cap,
             "remaining_tokens": module - actual,
         }, indent=2))
-        return 0 if actual <= module else 2
+        return 0 if actual <= module and query_growth <= plan else 2
     except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as error:
         print(getattr(error, "stderr", None) or str(error), file=sys.stderr)
         return 1

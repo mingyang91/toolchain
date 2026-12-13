@@ -1,11 +1,12 @@
 project_cap = 200000
-media_reserved = 37184
+media_reserved = 39319
 media_phase2_reserved = 18503
 supplemental_tools_reserved = 7029
 local_diagnostic_tokens = 804
-comparison_reserved = 30000
-native_reserved = 11028
+comparison_reserved = 28850
+native_reserved = 0
 query_diagnostic_tokens = 2243
 query_baseline_tokens = 78376
 query_growth_plan = 6000
+native3a_growth_plan = 14000
 bca_version = "2.6.0"

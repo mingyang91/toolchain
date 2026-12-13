@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>媒体指纹</title>
+  <link rel="stylesheet" href="ui.css">
+  <script type="module" src="popup.js"></script>
+</head>
+<body class="popup">
+  <main>
+    <header class="masthead">
+      <div>
+        <h1>媒体指纹</h1>
+        <p id="site" class="site">当前页面</p>
+      </div>
+      <button id="settings" type="button" class="secondary">设置</button>
+    </header>
+    <section class="connection" aria-label="站点授权">
+      <div>
+        <p id="access" class="access" role="status">正在检查授权</p>
+        <p id="mode" class="muted" hidden></p>
+      </div>
+      <button id="permission" type="button" hidden></button>
+    </section>
+    <p id="notice" role="status" class="notice" hidden></p>
+    <section id="results" aria-label="本页媒体" hidden>
+      <h2>本页媒体</h2>
+      <p id="empty" class="empty" hidden>等待页面上的图片或视频</p>
+      <ul id="rows" class="rows" aria-live="polite"></ul>
+    </section>
+  </main>
+</body>
+</html>

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>媒体指纹设置</title>
+  <link rel="stylesheet" href="ui.css">
+  <script type="module" src="options.js"></script>
+</head>
+<body class="options">
+  <main>
+    <header class="masthead">
+      <div><h1>媒体指纹设置</h1><p>浅查只读取文件大小和开头最多 256 KiB。</p></div>
+    </header>
+    <section class="panel" aria-labelledby="defaults">
+      <h2 id="defaults">疑似成品命中后</h2>
+      <fieldset id="default-action">
+        <legend class="screen-reader">默认处理方式</legend>
+        <label><input type="radio" name="hit-action" value="skip"><span><strong>跳过</strong><small>在本页结果中保留记录，收起角标提醒。</small></span></label>
+        <label><input type="radio" name="hit-action" value="prompt"><span><strong>提示</strong><small>通过工具栏角标提示疑似已收录。</small></span></label>
+        <label><input type="radio" name="hit-action" value="continue"><span><strong>继续核验</strong><small>显示更深核验暂未开启。</small></span></label>
+      </fieldset>
+    </section>
+    <section class="panel" aria-labelledby="allowed">
+      <h2 id="allowed">已授权站点</h2>
+      <form id="add-site">
+        <label for="origin">站点地址</label>
+        <div class="inline"><input id="origin" type="url" placeholder="https://example.com" required><button type="submit">申请授权</button></div>
+        <p class="muted">视频使用其他域名时，可单独为该媒体源授权。</p>
+      </form>
+      <ul id="sites" class="rows"></ul>
+      <p id="none" class="empty" hidden>暂无已授权站点</p>
+      <p id="status" class="notice" role="status" hidden></p>
+    </section>
+  </main>
+</body>
+</html>

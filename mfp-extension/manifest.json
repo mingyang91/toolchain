@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "媒体指纹 · 浅查",
+  "description": "在获准站点对图片和视频做本机浅查。",
+  "version": "0.3.0",
+  "minimum_chrome_version": "121",
+  "permissions": ["activeTab", "nativeMessaging", "scripting", "storage", "webRequest"],
+  "optional_host_permissions": ["http://*/*", "https://*/*"],
+  "incognito": "not_allowed",
+  "background": {"service_worker": "worker.js", "type": "module"},
+  "action": {"default_title": "媒体指纹", "default_popup": "popup.html"},
+  "options_ui": {"page": "options.html", "open_in_tab": true}
+}
