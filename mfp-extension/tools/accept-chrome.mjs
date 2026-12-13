@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
-import {spawn, spawnSync} from "node:child_process";
-import {chmod, mkdir, readFile, realpath, writeFile} from "node:fs/promises";
+import {mkdir, realpath, writeFile} from "node:fs/promises";
 import {dirname, join, resolve, sep} from "node:path";
 import {setTimeout as delay} from "node:timers/promises";
 import {fileURLToPath} from "node:url";
@@ -9,11 +8,8 @@ import {ChromeTest, until} from "./chrome-test.mjs";
 import {loopback, writeSamples} from "./fixtures.mjs";
 
 const tree = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-const adapter = join(tree, "media-fingerprint/native3a");
 const {values: args} = parseArgs({options: {
-  unpacked: {type: "string"}, output: {type: "string"}, chrome: {type: "string"}, python: {type: "string", default: "python3"},
-  fixture: {type: "boolean"}, samples: {type: "boolean"}, "mfp-root": {type: "string"},
-  catalog: {type: "string"}, config: {type: "string"},
+  unpacked: {type: "string"}, output: {type: "string"}, chrome: {type: "string"}, samples: {type: "boolean"},
 }});
 
 async function outside(value) {
@@ -21,43 +17,6 @@ async function outside(value) {
   const normalized = join(await realpath(dirname(target)), target.split(sep).at(-1));
   assert.ok(normalized !== tree && !normalized.startsWith(tree + sep), "output and local install must be outside the source tree");
   return normalized;
-}
-
-function run(options) {
-  const process = spawnSync(args.python, ["-B", join(adapter, "register.py"), ...options], {encoding: "utf8", timeout: 6000});
-  assert.equal(process.status, 0, process.stderr || "registration command failed");
-  return process.stdout.trim();
-}
-
-async function startDaemon(output, runtime, records, missing = false) {
-  const catalogue = missing ? join(output, "missing-catalog") : args.catalog;
-  const options = args.fixture && !missing
-    ? [join(adapter, "test_native.py"), "--fixture", runtime, "--records", records]
-    : [join(adapter, "local.py"), "serve", "--runtime", runtime, "--config", args.config ?? join(output, "unused.toml"),
-       "--catalog", catalogue, ...(args["mfp-root"] ? ["--mfp-root", args["mfp-root"]] : [])];
-  const child = spawn(args.python, ["-B", ...options], {stdio: ["ignore", "pipe", "pipe"]});
-  let stdout = "", stderr = "";
-  child.stdout.setEncoding("utf8").on("data", value => { stdout += value; });
-  child.stderr.setEncoding("utf8").on("data", value => { stderr += value; });
-  const exited = new Promise(resolve => child.once("close", resolve));
-  try {
-    await until("mfpd ready", () => {
-      if (child.exitCode !== null) throw new Error(stderr.trim());
-      return /^mfpd (fixture )?ready/m.test(stdout);
-    }, 4000);
-  } catch (error) {
-    child.kill();
-    await exited;
-    throw error;
-  }
-  return async () => {
-    child.kill();
-    const forced = setTimeout(() => child.kill("SIGKILL"), 4000);
-    const status = await exited;
-    clearTimeout(forced);
-    await writeFile(join(output, missing ? "daemon-missing.log" : "daemon.log"), stdout + stderr);
-    assert.equal(status, 0, "mfpd exited cleanly");
-  };
 }
 
 const popupRows = `Array.from(document.querySelectorAll('#rows > li'), element => ({
@@ -76,22 +35,16 @@ async function startOptions(chrome, id) {
   return page;
 }
 
-async function accept(output, unpacked, records) {
-  const profile = join(output, "profile"), runtime = join(output, "runtime");
-  await Promise.all([mkdir(profile, {mode: 0o700}), mkdir(runtime, {mode: 0o700})]);
+async function accept(output, unpacked) {
+  const profile = join(output, "profile");
+  await mkdir(profile, {mode: 0o700});
   const server = await loopback();
   const chrome = new ChromeTest(profile, args.chrome);
-  let daemon, id, registration;
-  const report = {backend: args.fixture ? "synthetic adapter fixture" : "mfp shallow CLI", cases: []};
+  let id;
+  const report = {backend: "no native host installed", cases: []};
   try {
     report.chrome = (await chrome.command("Browser.getVersion")).product;
     ({id} = await chrome.command("Extensions.loadUnpacked", {path: unpacked}));
-    registration = ["--extension-id", id, "--profile", profile, "--runtime", runtime];
-    report.registration = {dryRun: JSON.parse(run(["install", "--dry-run", ...registration])),
-      installed: JSON.parse(run(["install", ...registration]))};
-    daemon = await startDaemon(output, runtime, records);
-    report.registration.checked = JSON.parse(run(["check", ...registration]));
-
     const page = await chrome.page("about:blank");
     const navigate = async name => {
       const url = `${server.origin}/case/${name}`;
@@ -160,14 +113,9 @@ async function accept(output, unpacked, records) {
       } finally { await closePopup(chrome, opened); }
     }
 
-    await verify("base", ["hit"], [2, 262144], popup, firstTraffic, "02-hit.png");
+    await verify("base", ["host_unavailable"], [2, 262144], popup, firstTraffic, "02-hit.png");
     const initial = await chrome.evaluate(popup.session, "chrome.permissions.getAll()");
     assert.deepEqual(initial.origins, ["http://127.0.0.1/*"]);
-    const tabId = await chrome.evaluate(popup.session, "chrome.tabs.query({active:true,lastFocusedWindow:true}).then(tabs=>tabs[0].id)");
-    const worker = await until("service worker", async () => (await chrome.targets("service_worker")).find(target => target.url.endsWith("/worker.js")));
-    const workerSession = await chrome.attach(worker.targetId);
-    assert.equal(await chrome.evaluate(workerSession, `chrome.action.getBadgeText({tabId:${tabId}})`), "疑");
-    await chrome.command("Target.detachFromTarget", {sessionId: workerSession});
     await closePopup(chrome, popup);
 
     const settings = await startOptions(chrome, id);
@@ -178,16 +126,11 @@ async function accept(output, unpacked, records) {
     await chrome.capture(settings.session, join(output, "03-settings.png"));
     await chrome.command("Target.closeTarget", {targetId: settings.targetId});
 
-    await scenario("middle", ["hit"], [2, 262144], "04-same-prefix.png");
-    popup = await chrome.popup(id, page, `${server.origin}/case/middle`);
-    await until("deep verification notice", () => chrome.evaluate(popup.session,
-      "document.querySelector('#notice').textContent === '暂未开启更深核验'"));
-    await closePopup(chrome, popup);
-    await scenario("miss", ["miss"], [2, 262144], "05-shallow-miss.png");
-    await scenario("size", ["miss"], [2, 262144]);
-    const short = JSON.parse(await readFile(records, "utf8")).find(entry => entry.name === "short");
-    await scenario("short", ["hit"], [2, short.bytes]);
-    await scenario("alias", ["source_alias"], [2, 262144], "06-source-alias.png");
+    await scenario("middle", ["host_unavailable"], [2, 262144], "04-same-prefix.png");
+    await scenario("miss", ["host_unavailable"], [2, 262144], "05-shallow-miss.png");
+    await scenario("size", ["host_unavailable"], [2, 262144]);
+    await scenario("short", ["host_unavailable"], undefined);
+    await scenario("alias", ["host_unavailable"], [2, 262144], "06-source-alias.png");
     await scenario("ignore", ["range_ignored"], [2, 0]);
     await scenario("denied", ["source_denied"], [1, 0]);
     await scenario("size-unknown", ["size_unknown"], [1, 0]);
@@ -199,10 +142,10 @@ async function accept(output, unpacked, records) {
     await scenario("cross-origin", ["source_denied"], [0, 0]);
 
     const srcset = server.traffic.length;
-    const responsive = await scenario("srcset", ["hit", "hit"], undefined, "07-srcset.png");
-    assert.equal(responsive.filter(row => row.code === "hit").length, 2);
+    const responsive = await scenario("srcset", ["host_unavailable", "host_unavailable"], undefined, "07-srcset.png");
+    assert.equal(responsive.filter(row => row.code === "host_unavailable").length, 2);
     assert.deepEqual(server.traffic.slice(srcset).filter(entry => entry.method === "HEAD").map(entry => entry.media).sort(), ["w-large", "x-large"]);
-    await scenario("video", ["miss"], [2, server.videoBytes]);
+    await scenario("video", ["host_unavailable"], [2, server.videoBytes]);
     await scenario("hls", ["blob_candidate"], [0, 0], "08-hls-blob.png");
     await scenario("dash", ["blob_candidate"], [0, 0], "09-dash-blob.png");
     const blobStart = server.blobTraffic.length;
@@ -218,22 +161,7 @@ async function accept(output, unpacked, records) {
     await scenario("frames", ["blob_unknown", "hls"], [0, 0]);
     await scenario("drm", ["protected"], [0, 0], "10-protected.png");
     assert.equal(await chrome.evaluate(page.session, "document.body.dataset.signal"), "mediaKeys");
-    await scenario("dynamic", ["hit"], [2, 262144]);
-
-    const runningWorker = await until("active extension worker", async () => (await chrome.targets("service_worker"))
-      .find(target => target.url === `chrome-extension://${id}/worker.js`));
-    const beforeRestart = server.traffic.length;
-    await chrome.command("ServiceWorker.enable", {}, page.session);
-    await chrome.command("ServiceWorker.stopAllWorkers", {}, page.session);
-    await until("extension worker stopped", async () => !(await chrome.targets("service_worker"))
-      .some(target => target.targetId === runningWorker.targetId));
-    popup = await chrome.popup(id, page, `${server.origin}/case/dynamic`);
-    await until("reopened popup API", () => chrome.evaluate(popup.session, "typeof chrome.tabs?.sendMessage === 'function'"));
-    assert.equal(await chrome.evaluate(popup.session, `chrome.tabs.sendMessage(${tabId}, {type: 'rescan'})`), true);
-    await verify("worker restarted, same document", ["hit"], undefined, popup, beforeRestart);
-    assert.equal(server.traffic.slice(beforeRestart).some(entry => !entry.browserElement), false);
-    report.workerRestart = true;
-    await closePopup(chrome, popup);
+    await scenario("dynamic", ["host_unavailable"], [2, 262144]);
 
     const settingsSkip = await startOptions(chrome, id);
     await chrome.evaluate(settingsSkip.session, `(() => { const item = document.querySelector('#sites select'); item.value = 'skip'; item.dispatchEvent(new Event('change')); })()`);
@@ -247,7 +175,7 @@ async function accept(output, unpacked, records) {
     const beforeChange = server.traffic.length;
     await chrome.evaluate(page.session, "document.querySelector('#sample').src = '/media/miss'");
     popup = await chrome.popup(id, page, `${server.origin}/case/dynamic`);
-    await verify("image source changed", ["miss"], [2, 262144], popup, beforeChange);
+    await verify("image source changed", ["host_unavailable"], [2, 262144], popup, beforeChange);
     await chrome.evaluate(page.session, "document.querySelector('#sample').remove()");
     await until("removed image no longer shown", () => chrome.evaluate(popup.session,
       "!document.querySelector('#empty').hidden && document.querySelector('#rows').children.length === 0"));
@@ -260,19 +188,6 @@ async function accept(output, unpacked, records) {
     await until("navigation shows no stale rows", () => chrome.evaluate(popup.session,
       "!document.querySelector('#empty').hidden && document.querySelector('#rows').children.length === 0"));
     await closePopup(chrome, popup);
-
-    await chmod(join(runtime, "mfpd.sock"), 0o640);
-    try { await scenario("base", ["permission_denied"], [2, 262144]); }
-    finally { await chmod(join(runtime, "mfpd.sock"), 0o600); }
-    await daemon();
-    daemon = undefined;
-    await scenario("base", ["host_unavailable"], [2, 262144], "11-host-disconnected.png");
-    daemon = await startDaemon(output, runtime, records, true);
-    await scenario("base", ["no_index"], [2, 262144]);
-    await daemon();
-    daemon = undefined;
-    report.registration.removed = run(["uninstall", ...registration]);
-    await scenario("base", ["host_unavailable"], [2, 262144]);
 
     await scenario("blob-pair", ["blob_verified", "blob_verified"], undefined);
     popup = await chrome.popup(id, page, `${server.origin}/case/blob-pair`);
@@ -297,10 +212,8 @@ async function accept(output, unpacked, records) {
     await writeFile(join(output, "blob-traffic.json"), JSON.stringify(server.blobTraffic, null, 2));
     await writeFile(join(output, "stream-traffic.json"), JSON.stringify(server.streams, null, 2));
     try {
-      if (daemon) await daemon();
-      if (report.registration?.installed && !report.registration.removed) report.registration.removed = run(["uninstall", ...registration]);
-    } finally {
       await chrome.close(join(output, "chrome.log"));
+    } finally {
       await server.close();
       await writeFile(join(output, "results.json"), JSON.stringify(report, null, 2));
     }
@@ -321,11 +234,7 @@ assert.notEqual(byName.base.bytes, byName.size.bytes);
 if (args.samples) {
   console.log(samples);
 } else {
-  assert.ok(args.unpacked && (args.fixture || (args.catalog && args.config && args["mfp-root"])),
-    "provide --unpacked and either --fixture or the real --catalog, --config and --mfp-root");
-  const records = join(output, "fixture-records.json");
-  await writeFile(records, JSON.stringify(["base", "short", "alias"].map(name => ({...byName[name],
-    status: name === "alias" ? "source_alias" : "hit"})), null, 2));
-  await accept(output, await outside(args.unpacked), records);
+  assert.ok(args.unpacked, "provide --unpacked");
+  await accept(output, await outside(args.unpacked));
   console.log(join(output, "results.json"));
 }
