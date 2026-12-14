@@ -60,7 +60,8 @@ test("rejects a successful BCA response with no token metric", t => {
   // Keep the fake executable outside the tree traversed by the gate.
   const tools = mkdtempSync(join(tmpdir(), "mfp-bca-test-"));
   t.after(() => rmSync(tools, {recursive: true, force: true}));
-  writeFileSync(join(tools, "bca"), '#!/bin/sh\ncase "$1" in --version) printf "bca 2.6.0\\n";; *) printf "{}\\n";; esac\n', {mode: 0o700});
+  const stub = '#!' + process.execPath + '\nconsole.log(process.argv[2] === "--version" ? "bca 2.6.0" : "{}");\n';
+  writeFileSync(join(tools, "bca"), stub, {mode: 0o700});
   const run = f.gate({PATH: tools});
   assert.equal(run.status, 1);
   assert.match(run.stderr, /Missing BCA measurement/);

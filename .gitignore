@@ -1,0 +1,12 @@
+# Local media fingerprint artifacts
+mfp-rs/evidence/
+mfp-rs/**/target/
+mfp-rs/**/state/
+mfp-rs/**/models/
+mfp-rs/**/*.redb
+mfp-rs/**/*.safetensors
+mfp-rs/**/*.jsonl
+mfp-extension/unpacked/
+mfp-extension/**/profile/
+mfp-extension/**/NativeMessagingHosts/
+mfp-extension/**/*.jsonl

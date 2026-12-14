@@ -1,39 +1,60 @@
-# 媒体指纹 Chrome 插件 3a
+# 媒体指纹 · 本地核对
 
-插件默认在未授权状态。通过工具栏弹窗为当前站点授权，或在设置按地址授权单独的媒体源。弹窗和设置都可撤回授权。Chrome 的域名匹配不区分端口，插件另外按完整源（协议、主机、端口）检查访问范围。配置只保存在本机。页面结果和 URL 摘要仅在浏览器会话中存放，原网址、Cookie、查询参数和索引候选详情均不进本机消息。
+在本机检查已下载文件，或打开审阅文件、核对重复关系和导出人工决定。插件仅申请 nativeMessaging 权限，无后台脚本，不读取当前标签页。使用前需由准备者在专用 Chrome 配置中加载插件，登记与该插件 ID 对应的本机宿主，并按用途准备待查文件或同库同代的审阅文件。本包不含服务、模型、原件或浏览器配置。
 
-在已授权页面找到普通媒体后，插件请求 `HEAD`，再读取不超过 256 KiB 的开头字节，用 Web Crypto 生成 SHA-256。本机只接收大小和片头摘要。`疑似已收录（只依据大小和开头）` 对应归档成品候选。前缀命中的来源别名显示 `疑似见过此来源（只依据大小和开头）`，旧条目的未知角色另有提示。`浅查未命中` 表示这一次浅查没有候选。
+## 如何打开
 
-工具栏可跳过成品命中提示、提示、或显示 `暂未开启更深核验`。每个站点可覆盖默认设置。HLS/DASH、媒体片段、受保护视频只提示状态。blob 视频可显示同帧唯一来源候选，多个候选时显示无法确认。跨帧记录不作为该视频的来源。图片尺寸至少 96×64；`srcset` 选择同一集合中最大 `w` 或 `x` 档。网络观察采用只读 WebRequest，图片资源可辅助区分，主动浅查仍要求普通媒体元素。
+1. 在已准备好的专用 Chrome 窗口，打开右上角菜单，依次选「扩展程序」「管理扩展程序」。
+2. 找到「媒体指纹 · 本地核对」，点「详情」「扩展程序选项」。在打开的完整标签页顶部选择「入库前检查」或「重复审阅」。
 
-请求采用无 Cookie、无 Referer、手动重定向模式。计量记录插件发起的请求和 Fetch 流实际交给插件的响应体字节。错误响应在读取正文之前被丢弃时，浏览器网络栈仍可能已收到部分字节，回环服务端另存已写出的正文量。限制为每项最多两次媒体请求、同时两项，单页最多 12 项，每分钟最多 24 项。同文档内结果通过会话状态去重，切换文档、撤权和确认受保护时会停止旧工作。
+## 入库前检查
 
-## 构建和检查
+1. 在本机媒体工具中选择已下载、已看过质量的单件文件，提供给本次检查。只支持预先指定的本地待查目录中的普通文件。插件不会扫描目录，不能直接输入路径。
+2. 点「读取待查文件」。如果列表为空，请先在本机提供待查件。同名文件按序号、大小和授权截止时间区分。点所需文件旁的「检查此件」。一次只检查一件，不入库、不转码、不写审阅决定。
+3. 检查期间保持标签页可见。长视频可能需要几分钟。候选按本机返回顺序显示，区间使用两件文件各自原始时间轴的毫秒数。局部重合不能推断整件相同，静止、歧义或只有音频时不能确定整件。未找到匹配时，请确认本机库已经建好且核对完成。
+4. 每次授权最多 15 分钟，只能领取一次。离开页面、切回审阅或出错后清空当前清单及结果。文件变化、服务重启、超时或授权失效后，请重新在本机选件并读取。检查结果不保存，不提供处置按钮。
 
-从仓库根目录执行。需要 Node.js 22+、TypeScript 7.0.2 和 BCA 2.6.0。Chrome 最低版本为 121。插件随源码保存现有协议类型快照，构建直接检查这些类型。
+## 重复审阅
 
-```sh
-MFP_RUN=$(mktemp -d /tmp/mfp3a.XXXXXXXX)
-node mfp-extension/tools/build.mjs --check
-node mfp-extension/tools/build.mjs --output "$MFP_RUN/unpacked"
-node mfp-extension/budget.mjs
-MFP_UNPACKED="$MFP_RUN/unpacked" node --test mfp-extension/tests/*.test.mjs
-```
+1. 点「选择审阅文件」，选择媒体工具导出的 review v2 JSONL，最大 4 MiB。选择重复组和对照成员。可以切换画面组、交换左右，或用 Tab 和 Enter 操作。画面失效后点「重新核验」。
+2. 可以「全部保留」或「暂缓」。需要逐件决定时，明确选择保留件和拟隔离件，再点「确认所选」。未选成员保持原样。「看不出差别」单独记录点击时刻和整件大小，不会自动选择文件。局部画面相同也可能缺少内容。
+3. 点「导出已确认决定」下载 local-review-decisions-v2.jsonl。浏览器只生成决定文件，不移动、修改或隔离原件。请将文件交给媒体工具独立复核。撤销仅影响本机后续导出，已交出的文件无法远程撤回。
 
-## 临时加载与合成验收
+同一扩展和浏览器配置中重新打开相同内容的审阅文件，可以恢复已确认的决定。连接失效或原件变化会阻止依赖原件证明的决定导出。请重新取得当前审阅文件。没有宿主时仍可全部保留或暂缓。详见 [审阅规则](COMPARISON.md)。
 
-在独立的空白 Chrome 配置打开 `chrome://extensions`，开启开发者模式并加载 `$MFP_RUN/unpacked`。当前仓库没有本机宿主。浅查需要宿主时显示「本机宿主或服务未连接」，无法取得索引候选或隔离资格。
+## 离线构建与检查
 
-以下检查需要 FFmpeg（含 libvpx）和支持 `Extensions.loadUnpacked` / `Extensions.triggerAction` 的 Chrome。检查使用新建的临时配置、纯合成页面和回环端口。
+在本目录运行。需要 Node、tsc 及 BCA 2.6.0。使用新的仓库外目录，扩展加载目录为 unpacked。测试不需要 Chrome 或本机服务。
 
-```sh
-node mfp-extension/tools/accept-chrome.mjs --unpacked "$MFP_RUN/unpacked" --output "$MFP_RUN/browser"
-```
+~~~sh
+export RUN=$(mktemp -d)
+export MFP_UNPACKED="$RUN/unpacked"
+node tools/build.mjs --check
+node tools/build.mjs --output "$MFP_UNPACKED"
+node --test tests/*.test.mjs
+node budget.mjs
+~~~
 
-实现引用 [Chrome Native Messaging](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging)、[Chrome 权限](https://developer.chrome.com/docs/extensions/reference/api/permissions)、[Chrome WebRequest](https://developer.chrome.com/docs/extensions/reference/api/webRequest) 和 [DevTools Extensions](https://chromedevtools.github.io/devtools-protocol/tot/Extensions/)。
+## 仅用于获准的隔离实机验收
 
-## 小型普通 Blob 视频的来源证据
+测试工具只打开独立空白 Chrome 配置中的本地审阅页。第二项需要经独立核验的新本机候选、原位模型、ffmpeg 和 cjxl。两项实机测试都需把 MFP_CHROME 设为 Chrome 可执行文件的绝对路径。第二项还需指定 MFP、MFP_SHA 和 MODEL。请把 TMPDIR 设为短路径、仅当前用户可访问的系统临时子目录，再执行上面的离线构建。测试的状态目录会使用本机套接字。每次使用新输出目录。验收材料由工具合成，宿主仅登记到当次测试配置。只读待查根与合成库分开，测试工具通过受信本机接口签发合成测试引用。插件只发送 offers 和持有当代临时引用的 preflight，检查结果不能用于拟隔离。
 
-在同一个获准文档和帧内，WebRequest 观察普通视频的完整 200 响应，仅接受明确的类型、大小、无压缩和单一 SHA-256 Content-Digest。播放中的普通 Blob 可通过有界本机 Range 读取进行比较。每文档至多四个对象，每个最多 32 KiB。插件不会为该比较重请求媒体服务器。UI 提供随机会话资源 ID，并区分内容吻合与候选。内容吻合依赖响应声明的摘要，表示类型、大小和 SHA-256 一致，无法区分未观察到的同字节副本，也不能证明网页 JavaScript 调用链。流清单与未提供匹配证据的资源只显示候选 ID。切换文档、撤权和受保护状态会使相关证据退出显示。
+~~~sh
+test -x "$MFP_CHROME"
+node tools/accept-chrome.mjs --unpacked "$MFP_UNPACKED" --output "$RUN/offline"
+node tools/accept-review-native.mjs --unpacked "$MFP_UNPACKED" --output "$RUN/local"
+node tools/check-review.mjs "$MFP_UNPACKED" "$RUN/local/review.jsonl" "$RUN/local/first/local-review-decisions-v2.jsonl"
+~~~
 
-[Content-Digest 标准](https://www.rfc-editor.org/rfc/rfc9530.html) · [Blob URL 与 Range](https://developer.mozilla.org/en-US/docs/Web/URI/Reference/Schemes/blob)
+### 本机协议 2 复核
+
+按独立交接的冻结候选核验程序、相对清单及模型摘要。使用全新的短路径状态目录，不能复用上一版库。测试工具根据已加载的本地扩展 ID 在本轮空配置中单独登记宿主。本机准备工具生成合成素材，调用 offer 明确提供只读待查件。扩展按用户点击读取和领取，不能向原生接口发入库请求。
+
+有候选行不代表命中。服务明确返回 no_match 时，如果诊断候选均已就绪、完成两路视觉检索，且没有接受、歧义、静止支持或整件证据，页面提示本次未找到匹配，并标明当前可查范围。音频候选单列。没有可比画面、无法重验、状态冲突或证据不足时，不能据此判定库中没有重复件。
+
+完整复验时，可给上面的第二条实机命令追加以下两个参数。每次使用新的输出目录。
+
+- `--baseline "$BEFORE"` 用已经验真的双功能离线版加载目录复现修正前结果。仅将其复制到本次临时测试目录，同一配置、同一扩展路径和合成库中再加载当前构建，旧包保持不变。
+- `--expiry natural` 保持本次连接，按实际时钟等待临时引用最长 15 分钟自然失效，检查页面清空和原生拒绝。默认不等待这段时间。
+
+audit.json 分别记录扩展页面资源、外部请求数、实际权限和主机授权。审阅下载位于 first、second、reopened 三个目录。预检测试先核对事件和文件计数，再由测试工具单独登记一份合成件使目录换代，检验旧代证明被拒绝。该登记只用于测试。拟隔离选择和导出都不会在浏览器中执行文件操作。

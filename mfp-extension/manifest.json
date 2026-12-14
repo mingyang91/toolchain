@@ -1,13 +1,13 @@
 {
   "manifest_version": 3,
-  "name": "媒体指纹 · 浅查",
-  "description": "在获准站点对图片和视频做本机浅查。",
-  "version": "0.3.0",
+  "name": "媒体指纹 · 本地核对",
+  "description": "核对已下载文件与本机库的关系，审阅本地重复件并导出人工决定。",
+  "version": "0.6.0",
   "minimum_chrome_version": "121",
-  "permissions": ["activeTab", "nativeMessaging", "scripting", "storage", "webRequest"],
-  "optional_host_permissions": ["http://*/*", "https://*/*"],
+  "permissions": ["nativeMessaging"],
   "incognito": "not_allowed",
-  "background": {"service_worker": "worker.js", "type": "module"},
-  "action": {"default_title": "媒体指纹", "default_popup": "popup.html"},
-  "options_ui": {"page": "options.html", "open_in_tab": true}
+  "options_ui": {"page": "review/index.html", "open_in_tab": true},
+  "content_security_policy": {
+    "extension_pages": "default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
+  }
 }

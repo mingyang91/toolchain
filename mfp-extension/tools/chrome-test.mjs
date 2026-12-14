@@ -1,8 +1,10 @@
 import {spawn} from "node:child_process";
 import {writeFile} from "node:fs/promises";
 import {setTimeout as delay} from "node:timers/promises";
+import assert from "node:assert/strict";
+import {isAbsolute, join} from "node:path";
 
-export const chromePath = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+export const chromePath = process.env.MFP_CHROME;
 
 export async function until(label, evaluate, milliseconds = 7000) {
   const expires = Date.now() + milliseconds;
@@ -20,6 +22,7 @@ export async function until(label, evaluate, milliseconds = 7000) {
 }
 
 export class ChromeTest {
+  #audit = {pages: 0, externalRequests: 0, extensionResources: 0, permissions: [], origins: []};
   #process;
   #log = "";
   #pending = new Map();
@@ -28,17 +31,33 @@ export class ChromeTest {
   #exited;
 
   constructor(profile, executable = chromePath) {
-    this.#process = spawn(executable, [
-      `--user-data-dir=${profile}`, "--headless=new", "--remote-debugging-pipe", "--enable-unsafe-extension-debugging",
-      "--no-first-run", "--no-default-browser-check", "--disable-background-networking", "--disable-sync",
-      "--disable-component-update", "--use-mock-keychain", "--disable-background-timer-throttling",
-      "--disable-renderer-backgrounding", "--proxy-server=http://127.0.0.1:1", "--proxy-bypass-list=127.0.0.1;localhost",
-      "--host-resolver-rules=EXCLUDE localhost, EXCLUDE 127.0.0.1, MAP * ~NOTFOUND", "about:blank",
-    ], {stdio: ["ignore", "ignore", "pipe", "pipe", "pipe"]});
-    this.#process.stderr.setEncoding("utf8").on("data", data => { this.#log = (this.#log + data).slice(-32_768); });
+    assert.ok(executable && isAbsolute(executable), "Set MFP_CHROME to the Chrome executable");
+    this.#process = spawn(
+      executable,
+      [
+        `--user-data-dir=${profile}`,
+        "--headless=new",
+        "--remote-debugging-pipe",
+        "--enable-unsafe-extension-debugging",
+        "--no-first-run",
+        "--no-default-browser-check",
+        "--disable-background-networking",
+        "--disable-sync",
+        "--disable-component-update",
+        "--use-mock-keychain",
+        "--disable-background-timer-throttling",
+        "--disable-renderer-backgrounding",
+        "--host-resolver-rules=MAP * ~NOTFOUND",
+        "about:blank",
+      ],
+      {stdio: ["ignore", "ignore", "pipe", "pipe", "pipe"]},
+    );
+    this.#process.stderr.setEncoding("utf8").on("data", (data) => {
+      this.#log = (this.#log + data).slice(-32_768);
+    });
     this.#process.stdio[3].on("error", () => {});
-    this.#process.stdio[4].setEncoding("utf8").on("data", data => this.#receive(data));
-    this.#exited = new Promise(resolve => {
+    this.#process.stdio[4].setEncoding("utf8").on("data", (data) => this.#receive(data));
+    this.#exited = new Promise((resolve) => {
       const closed = () => {
         for (const finish of this.#pending.values()) finish({error: {message: "Chrome exited"}});
         this.#pending.clear();
@@ -54,6 +73,12 @@ export class ChromeTest {
     let end = this.#message.indexOf("\0");
     while (end >= 0) {
       const reply = JSON.parse(this.#message.slice(0, end));
+      if (reply.method === "Network.requestWillBeSent") {
+        const u = reply.params.request.url;
+        if (/^(https?|wss?|ftp):/i.test(u)) this.#audit.externalRequests++;
+        if (u.startsWith("chrome-extension:")) this.#audit.extensionResources++;
+      }
+      if (reply.method === "Network.webSocketCreated") this.#audit.externalRequests++;
       this.#message = this.#message.slice(end + 1);
       this.#pending.get(reply.id)?.(reply);
       end = this.#message.indexOf("\0");
@@ -63,11 +88,14 @@ export class ChromeTest {
   command(method, params = {}, sessionId) {
     const id = this.#next++;
     return new Promise((resolve, reject) => {
-      const alarm = setTimeout(() => {
-        this.#pending.delete(id);
-        reject(new Error(`${method} timed out`));
-      }, 10_000);
-      this.#pending.set(id, reply => {
+      const alarm = setTimeout(
+        () => {
+          this.#pending.delete(id);
+          reject(new Error(`${method} timed out`));
+        },
+        method === "Runtime.evaluate" ? 60000 : 10000,
+      );
+      this.#pending.set(id, (reply) => {
         this.#pending.delete(id);
         clearTimeout(alarm);
         if (reply.error) reject(new Error(`${method}: ${reply.error.message}`));
@@ -77,43 +105,47 @@ export class ChromeTest {
     });
   }
 
-  async targets(type) {
-    const {targetInfos} = await this.command("Target.getTargets", {filter: [{type}]});
-    return targetInfos;
-  }
-
   async attach(targetId) {
     const {sessionId} = await this.command("Target.attachToTarget", {targetId, flatten: true});
     return sessionId;
   }
 
   async page(url) {
-    const {targetId} = await this.command("Target.createTarget", {url});
-    return {targetId, session: await this.attach(targetId)};
+    if (!/^chrome-extension:\/\/[a-p]{32}\/review\/index\.html$/.test(url))
+      throw new Error("Expected a local review page");
+    const {targetId} = await this.command("Target.createTarget", {url: "about:blank"});
+    const session = await this.attach(targetId);
+    await this.command("Network.enable", {}, session);
+    await this.command("Network.setCacheDisabled", {cacheDisabled: true}, session);
+    await this.command("Network.setBlockedURLs", {urls: ["http://*", "https://*", "ws://*", "wss://*"]}, session);
+    await this.command("Page.navigate", {url}, session);
+    const grants = await until("local extension permissions", () =>
+      this.evaluate(
+        session,
+        "document.readyState==='complete' && location.protocol==='chrome-extension:' && chrome.permissions.getAll()",
+      ),
+    );
+    const {permissions, origins} = grants;
+    assert.deepEqual(permissions, ["nativeMessaging"]);
+    assert.deepEqual(origins, []);
+    Object.assign(this.#audit, {permissions, origins});
+    this.#audit.pages++;
+    return {targetId, session};
   }
 
   async evaluate(sessionId, expression, userGesture = false) {
-    const {result, exceptionDetails} = await this.command("Runtime.evaluate", {
-      expression, awaitPromise: true, returnByValue: true, userGesture,
-    }, sessionId);
+    const {result, exceptionDetails} = await this.command(
+      "Runtime.evaluate",
+      {
+        expression,
+        awaitPromise: true,
+        returnByValue: true,
+        userGesture,
+      },
+      sessionId,
+    );
     if (exceptionDetails) throw new Error(result.description?.split("\n")[0] ?? exceptionDetails.text);
     return result.value;
-  }
-
-  async navigate(session, url) {
-    const {errorText} = await this.command("Page.navigate", {url}, session);
-    if (errorText) throw new Error(errorText);
-    await until("navigation", async () => await this.evaluate(session,
-      `document.readyState === 'complete' && location.href === ${JSON.stringify(url)}`));
-  }
-
-  async popup(id, page, url) {
-    await this.command("Page.bringToFront", {}, page.session);
-    const target = await until("active browser tab", async () => (await this.targets("tab")).find(tab => tab.url === url));
-    await this.command("Extensions.triggerAction", {id, targetId: target.targetId});
-    const app = `chrome-extension://${id}/popup.html`;
-    const popup = await until("toolbar popup target", async () => (await this.targets("page")).find(target => target.url === app));
-    return {targetId: popup.targetId, session: await this.attach(popup.targetId)};
   }
 
   async capture(session, path) {
@@ -131,5 +163,7 @@ export class ChromeTest {
     await this.#exited;
     clearTimeout(timed);
     await writeFile(path, this.#log);
+    await writeFile(join(path, "..", "audit.json"), JSON.stringify(this.#audit, null, 2));
+    assert.equal(this.#audit.externalRequests, 0);
   }
 }
