@@ -6,17 +6,19 @@
 
 以下命令从 mfp-rs 运行。构建环境是 Apple Silicon、macOS、Xcode 命令行工具、Rust 1.100、pkg-config、FFmpeg 9 和 libjxl 0.13。默认特性可构建 CPU 版，Metal 版需加 `--features metal`。系统需要提供相应的动态库。模型和第三方库不随源码分发。
 
-请将 `PKG_CONFIG_PATH` 指向 FFmpeg 9.0 的 pkgconfig 目录，`LIBRARY_PATH` 指向 libjxl 所在的库目录。锁定的 ffmpeg-next 9.0.0 按 FFmpeg 9.0 的枚举逐项匹配。FFmpeg 9.1 头文件新增了取样格式、像素格式、编解码器和附加数据类型，用它编译会在 ffmpeg-next 内报 E0004 non-exhaustive patterns。Homebrew 的 `brew --prefix ffmpeg` 指向当前链接的版本，升级到 9.1 后不能再直接使用，需要指向仍保留的 9.0.2_1 版本目录。
+请将 `PKG_CONFIG_PATH` 指向当前 Homebrew FFmpeg 的 pkgconfig 目录，`LIBRARY_PATH` 指向 libjxl 所在的库目录。锁定的 ffmpeg-next 9.1.0 包含 FFmpeg 9.1 新增的取样格式、像素格式、编解码器和附加数据类型，可直接用 FFmpeg 9.1 头文件编译。
 
 ```sh
-export PKG_CONFIG_PATH="$(brew --prefix)/Cellar/ffmpeg/9.0.2_1/lib/pkgconfig"
+export PKG_CONFIG_PATH="$(brew --prefix ffmpeg)/lib/pkgconfig"
 export LIBRARY_PATH="$(brew --prefix jpeg-xl)/lib"
 pkg-config --modversion libavcodec libavformat libavutil libswscale libswresample
 ```
 
-最后一行应输出 63.1.102、63.1.102、61.1.102、10.1.102 和 7.1.102。程序按 Homebrew `opt/ffmpeg/lib` 下的 libavcodec 63、libavformat 63、libavutil 61、libswscale 10、libswresample 7 动态链接，与 RC8 正式程序相同。FFmpeg 9.1 的这些库主版本号不变，运行时使用当前链接的版本。
+程序按 Homebrew `opt/ffmpeg/lib` 下的 libavcodec 63、libavformat 63、libavutil 61、libswscale 10、libswresample 7 动态链接，与 RC8 正式程序的库主版本相同。
 
-这种构建方式依赖本机仍保留 FFmpeg 9.0.2_1。`brew cleanup` 会删除旧版本目录，`brew upgrade` 默认也会在升级后自动清理旧版本，此后上面的目录不再存在，RC8 无法按本说明复建。需要保留复建能力时，应在清理或升级前确认该目录仍在。上游 ffmpeg-next 9.1.0 已补上 FFmpeg 9.1 新增的枚举项，改用它要修改 Cargo.toml 和 Cargo.lock，并重新冻结清单与门禁锁，属于新版本，不属于 RC8 的复建。
+RC8 正式程序是用 ffmpeg-next 9.0.0 对 FFmpeg 9.0.2_1 头文件构建的。复建该产物需检出 Git 提交 8681958 并按其中的说明构建，那种方式依赖本机仍保留 FFmpeg 9.0.2_1；`brew cleanup` 或 `brew upgrade` 自动清理旧版本后便无法复建。
+
+2026-12-14 改用 ffmpeg-next 9.1.0 时做了升级前后对比。旧构建用 ffmpeg-next 9.0.0 对 9.0.2_1 头文件编译，新构建对 9.1 头文件编译，两者运行时加载同一套 FFmpeg 9.1 动态库。用 12 个合成样例分别以 CPU 和 Metal 各建一库，样例包括 H.264 和 HEVC 有声视频、VP9 与 Opus 片段、无声 MPEG-4、AAC 和 MP3 纯音频，以及 JPEG、PNG、WebP、GIF 和 HEIC 图片。逐内容比较库中保存的 PDQ 与裁剪哈希、SSCD 向量、质量与 ORB 描述符、音频指纹，以及整块特征、ORB 块和音频倒排索引，新旧构建逐字节相同。19 条关系的结论也相同。同一构建的 CPU 与 Metal 结果彼此不同，说明这项比较能发现差异。网页只读宿主对同一快照的四个查询窗返回的结果同样一致。
 
 构建文件、测试数据和本机配置应保存在模块外。临时根目录用短路径，避免超出本机套接字的长度限制。下面的路径映射要求构建路径中不含空格。
 

@@ -86,7 +86,7 @@ fn main() {
         assert!(files.contains("sample.rs") && !files.contains("Cargo.toml"));
     } else {
         assert_eq!(
-            digest, "2d9cead03487ff3b8b9948b1b3cb49a68b5db97567390ad31423fff6aaff13bc",
+            digest, "c519483add271f091bef471b7c784ff1e0a031fbc875592e43b6a7d91d5a6233",
             "changed exclusion policy"
         );
         println!(

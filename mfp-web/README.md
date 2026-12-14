@@ -19,13 +19,13 @@
 
 ## 构建与检查
 
-环境与 [mfp-rs 构建说明](../mfp-rs/docs/build.md) 相同，需要 Apple Silicon、macOS、Rust 1.100、pkg-config、FFmpeg 9.0.2_1、libjxl 0.13、Node.js 和 TypeScript。FFmpeg 版本的限制和原因见该说明。以下命令从本目录运行，构建结果放在模块外。
+环境与 [mfp-rs 构建说明](../mfp-rs/docs/build.md) 相同，需要 Apple Silicon、macOS、Rust 1.100、pkg-config、FFmpeg 9、libjxl 0.13、Node.js 和 TypeScript。宿主锁定 ffmpeg-next 9.1.0，可直接使用当前 Homebrew FFmpeg 9.1 的头文件。以下命令从本目录运行，构建结果放在模块外。
 
 ```sh
 set -eu
 umask 077
 export D="$(mktemp -d)"
-export PKG_CONFIG_PATH="$(brew --prefix)/Cellar/ffmpeg/9.0.2_1/lib/pkgconfig"
+export PKG_CONFIG_PATH="$(brew --prefix ffmpeg)/lib/pkgconfig"
 export LIBRARY_PATH="$(brew --prefix jpeg-xl)/lib"
 export CARGO_TARGET_DIR="$D/target"
 cargo fmt --manifest-path host/app/Cargo.toml --check
