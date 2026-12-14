@@ -108,6 +108,39 @@ mfp-extension/dist/
 mfp-extension/**/*.zip
 mfp-extension/**/*.crx
 
+# Web read-only 0.7.8 artifacts
+mfp-web/**/target/
+mfp-web/**/state/
+mfp-web/**/models/
+mfp-web/**/evidence/
+mfp-web/**/output/
+mfp-web/**/node_modules/
+mfp-web/**/unpacked/
+mfp-web/**/profile/
+mfp-web/**/browser/
+mfp-web/**/NativeMessagingHosts/
+mfp-web/**/.run/
+mfp-web/**/mfp-web
+mfp-web/**/*.redb
+mfp-web/**/*.jsonl
+mfp-web/**/*.log
+mfp-web/**/*.safetensors
+mfp-web/**/*.pt
+mfp-web/**/*.mp4
+mfp-web/**/*.mov
+mfp-web/**/*.webm
+mfp-web/**/*.wav
+mfp-web/**/*.jpg
+mfp-web/**/*.jpeg
+mfp-web/**/*.png
+mfp-web/**/*.heic
+mfp-web/**/*.zip
+mfp-web/**/*.crx
+mfp-web/**/*.pem
+mfp-web/**/*.key
+mfp-web/**/.env
+mfp-web/**/.env.*
+
 # Local paths, accounts and secrets
 mfp-rs/**/paths
 mfp-rs/**/*.local.*

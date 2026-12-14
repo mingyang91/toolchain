@@ -1,0 +1,15 @@
+.comparison-params{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:10px 0}
+.comparison-params>div{background:var(--soft);border-radius:8px;padding:8px}
+.comparison-params h3{font-size:14px}
+.comparison-params dl{margin:0;font-size:13px}
+.comparison-params dt{margin-top:6px;color:var(--muted)}
+.comparison-params dd{margin:0;font-variant-numeric:tabular-nums}
+.comparison figure{margin:8px 0;background:var(--soft);padding:8px;border-radius:8px}
+.comparison img{display:block;width:100%;height:auto;max-height:min(140px,28vh);object-fit:contain;background:#0a1917;border-radius:6px}
+.comparison figcaption{margin-top:6px;font-size:13px;font-variant-numeric:tabular-nums}
+.compare-controls{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}
+.compare-controls button[aria-pressed=true]{border:2px solid var(--strong)}
+.compare-frames{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.compare-frames h3{font-size:13px;margin-bottom:4px}
+.comparison > div > button{margin-bottom:6px}
+.comparison .partial-scope{font-size:13px;color:var(--muted);margin:0 0 8px}

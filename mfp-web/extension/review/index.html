@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>媒体指纹 · 本地核对</title>
+  <link rel="stylesheet" href="../ui.css">
+  <link rel="stylesheet" href="../comparison.css">
+  <link rel="stylesheet" href="review.css">
+  <script type="module" src="../review.js"></script>
+</head>
+<body>
+  <div class="modes" role="group" aria-label="本地核对方式">
+    <button id="review-mode" aria-pressed="true" aria-controls="review-pane">重复审阅</button>
+    <button id="inspect-mode" aria-pressed="false" aria-controls="inspect-pane">入库前检查</button>
+  </div>
+  <section id="inspect-pane" hidden aria-labelledby="inspect-title">
+    <h1 id="inspect-title">入库前检查</h1>
+    <p>只核对你已下载并看过质量的文件。不会入库、转码或改动文件。</p>
+    <button id="pick-file">选择已看过画质的文件</button>
+    <button id="read-offers">读取待查文件</button>
+    <p id="inspect-status" role="status"></p>
+    <div id="inspect-content"></div>
+  </section>
+  <div id="review-pane">
+  <header class="review-header">
+    <h1>本地重复审阅</h1>
+    <button id="choose-file" type="button">选择审阅文件</button>
+    <input id="source" type="file" accept=".jsonl,application/jsonl" hidden>
+    <button id="export" type="button" disabled>导出已确认决定</button>
+    <p>只导出已确认的组。插件不操作原件。撤销只阻止本机再次导出，无法撤回已交付的文件。</p>
+    <p id="status" role="status">请选择媒体侧导出的 JSONL 文件。</p>
+  </header>
+  <main class="workspace" hidden>
+    <nav aria-label="重复组">
+      <h2>重复组</h2>
+      <p id="progress"></p>
+      <select id="groups" aria-label="当前重复组" size="8"></select>
+    </nav>
+    <section id="group" aria-label="当前组"></section>
+  </main>
+  </div>
+</body>
+</html>
